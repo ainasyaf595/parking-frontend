@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Live Parking</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(4, 140px); gap: 12px; }
+    .slot { border-radius:8px; padding:16px; text-align:center; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .vacant { background:#e6f7e6; } /* light green */
+    .occupied { background:#fdecea; } /* light red */
+    .slot h3 { margin: 0 0 8px 0; }
+    .time { font-size:12px; color:#666; }
+  </style>
+</head>
+<body>
+  <h1>Live Parking — Mon</h1>
+  <div id="grid" class="grid"></div>
+
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script>
+    const server = "https://your-server.com"; // tukar ke server Mon
+    const socket = io(server);
+
+    const grid = document.getElementById('grid');
+
+    function renderSlot(slot) {
+      let el = document.getElementById('slot-' + slot.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'slot-' + slot.id;
+        el.className = 'slot';
+        el.innerHTML = <h3>${slot.id}</h3><div class="status"></div><div class="time"></div>;
+        grid.appendChild(el);
+      }
+      el.classList.remove('vacant','occupied');
+      el.classList.add(slot.status === 'vacant' ? 'vacant' : 'occupied');
+      el.querySelector('.status').textContent = slot.status.toUpperCase();
+      el.querySelector('.time').textContent = slot.updated ? new Date(slot.updated).toLocaleString() : '';
+    }
+
+    socket.on('connect', () => console.log('connected to server'));
+    socket.on('initialSlots', (data) => {
+      grid.innerHTML = '';
+      data.forEach(renderSlot);
+    });
+    socket.on('slotUpdate', (slot) => {
+      renderSlot(slot);
+    });
+
+    // Optional: fetch initial via REST (in case Socket fail)
+    fetch(server + '/api/slots').then(r=>r.json()).then(data=>{
+      if (!document.getElementById('slot-' + (data[0] && data[0].id))) data.forEach(renderSlot);
+    }).catch(()=>{});
+  </script>
+</body>
+</html>
